@@ -100,6 +100,40 @@ short Siri activations pass under it. An unanswered prompt disappears roughly
 two seconds after the mic frees up. An auto-started recording waits about
 sixteen before stopping, so swapping headphones mid-call doesn't end it.
 
+## Calendar detection
+
+Also off by default, and independent of the above. Set
+`"calendar_detection": true` and quill offers to record meetings on your
+calendar as they come due, using the same banner — named after the meeting
+rather than the app, because "Weekly sync" is a better question than "Google
+Chrome is in a call".
+
+An event qualifies if it has two or more attendees, or a conference link
+anywhere in its url, location or notes fields — calendar clients disagree
+about where the join link goes, so all three are searched. All-day blocks,
+cancelled events, and anything you've declined are not meetings you're about
+to sit in, and don't prompt.
+
+The offer lands `calendar_lead_seconds` before the start time (default 60), so
+you're already recording by the time anyone speaks. quill polls every 15
+seconds rather than trusting `EKEventStoreChanged` alone: that notification
+fires when the calendar *store* changes, which isn't the same question as
+whether a meeting has come due.
+
+Occurrences are tracked by identifier *and* start date. A recurring event
+shares one `eventIdentifier` across every occurrence, so keyed by identifier
+alone your daily standup would be offered once and never again.
+
+With both triggers on, a scheduled call trips the calendar about a minute
+before it trips the mic. Once the calendar has asked, the mic stays quiet for
+the rest of that meeting however you answered — being asked the same question
+twice is worse than either prompt is good. Unscheduled calls still fall
+through to mic detection, which is the point of running both.
+
+Calendar access is requested only if the key is set, and a denied grant costs
+you this feature and nothing else. `quill doctor` reports the grant, so you
+find out before a meeting rather than after one.
+
 ## Config
 
 Optional, at `~/.config/quill/config.json`:
@@ -109,6 +143,8 @@ Optional, at `~/.config/quill/config.json`:
   "recordings_dir": "~/Recordings",
   "transcription": { "enabled": true, "engine": "parakeet" },
   "meeting_detection": true,
+  "calendar_detection": true,
+  "calendar_lead_seconds": 60,
   "on_stop": "my-hook"
 }
 ```
@@ -118,6 +154,10 @@ Optional, at `~/.config/quill/config.json`:
 - `transcription.enabled` — set `false` to just record.
 - `meeting_detection` — offer to record when a meeting app takes the mic
   (default off). See above.
+- `calendar_detection` — offer to record calendar meetings as they start
+  (default off). See above.
+- `calendar_lead_seconds` — how long before the start time to offer
+  (default 60).
 - `mic_voice_processing` — Apple's echo cancellation on the mic (default off).
   Set `true` when recording meetings through the speakers, so playback doesn't
   bleed into the mic track and get transcribed twice as "me". The trade: while
