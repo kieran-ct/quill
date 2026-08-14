@@ -82,6 +82,7 @@ final class AppController {
     private let menuBar = MenuBarController()
     private let transcription = TranscriptionCoordinator()
     private let detector = MeetingDetector()
+    private let calendar = CalendarWatcher(lead: Config.calendarLeadSeconds())
     private var session: RecordingSession?
     private var ticker: Timer?
     /// Whether the live session was started by the meeting prompt rather than
@@ -90,6 +91,7 @@ final class AppController {
     /// asked for.
     private var autoStarted = false
     private var detectionEnabled = false
+    private var calendarEnabled = false
 
     init(root: URL) {
         self.root = root
@@ -105,6 +107,11 @@ final class AppController {
                 FileHandle.standardError.write(Data("◆ \(who) is in use\n".utf8))
                 // Already recording: nothing to offer.
                 guard let self, self.session == nil else { return }
+                // A scheduled call trips the calendar a minute before it trips
+                // the mic. The calendar prompt is the better one — it knows the
+                // meeting's name — so once it has asked, this stays quiet
+                // however that prompt was answered.
+                guard !(self.calendarEnabled && self.calendar.isCovering()) else { return }
                 askUser(
                     title: appName.map { "\($0) is in a call" } ?? "Your microphone is in use",
                     body: "Record this meeting?",
@@ -131,6 +138,28 @@ final class AppController {
             detector.start()
         }
 
+        calendarEnabled = Config.calendarDetectionEnabled()
+        if calendarEnabled {
+            calendar.onMeetingDue = { [weak self] title in
+                FileHandle.standardError.write(Data("◆ \(title) is due\n".utf8))
+                guard let self, self.session == nil else { return }
+                askUser(
+                    title: title,
+                    body: "Record this meeting?",
+                    button: "Record"
+                ) { [weak self] in
+                    // Recording may have started manually while the prompt was up.
+                    guard let self, self.session == nil else { return }
+                    // Auto-started, so it stops itself when the call ends — but
+                    // only the mic detector can see that happen. Without it the
+                    // session would run until the menu stopped it, so a calendar
+                    // start is only self-stopping when detection is on too.
+                    self.startSession(auto: self.detectionEnabled)
+                }
+            }
+            calendar.start()
+        }
+
         Task { [transcription, root] in
             await transcription.setStatusHandler { status in
                 Task { @MainActor [weak self] in
@@ -145,6 +174,7 @@ final class AppController {
     func shutdown() {
         stopSession()
         detector.stop()
+        calendar.stop()
         NSApp.terminate(nil)
     }
 
