@@ -1,4 +1,5 @@
 import AVFoundation
+import EventKit
 import FluidAudio
 import Foundation
 
@@ -21,7 +22,40 @@ enum DoctorReport {
             checkSystemAudio(),
             checkRecordingsRoot(recordingsRoot),
             checkTranscription(),
+            checkCalendar(),
         ]
+    }
+
+    /// Only meaningful when calendar detection is on, and never fatal: a denied
+    /// grant costs you the scheduled-meeting prompt, not recording.
+    static func checkCalendar() -> Check {
+        guard Config.calendarDetectionEnabled() else {
+            return Check(name: "calendar", status: .ok, remediation: nil)
+        }
+        switch EKEventStore.authorizationStatus(for: .event) {
+        case .fullAccess:
+            return Check(name: "calendar", status: .ok, remediation: nil)
+        case .notDetermined:
+            return Check(
+                name: "calendar",
+                status: .warn("not yet requested — will prompt on next launch"),
+                remediation: "run the daemon once and accept the calendar prompt"
+            )
+        case .writeOnly:
+            return Check(
+                name: "calendar",
+                status: .warn("write-only access — scheduled meetings won't prompt"),
+                remediation: "System Settings → Privacy & Security → Calendars → give quill full access"
+            )
+        case .denied, .restricted:
+            return Check(
+                name: "calendar",
+                status: .warn("denied — scheduled meetings won't prompt"),
+                remediation: "System Settings → Privacy & Security → Calendars → enable for quill"
+            )
+        @unknown default:
+            return Check(name: "calendar", status: .warn("unknown state"), remediation: nil)
+        }
     }
 
     static func checkMicrophone() -> Check {

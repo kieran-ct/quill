@@ -7,6 +7,8 @@ import Foundation
 ///       "transcription": { "enabled": true, "engine": "parakeet" },
 ///       "mic_voice_processing": true,
 ///       "meeting_detection": true,
+///       "calendar_detection": true,
+///       "calendar_lead_seconds": 60,
 ///       "on_stop": "my-hook"
 ///     }
 ///
@@ -53,6 +55,22 @@ enum Config {
     /// mic. Opt-in — omit the key and nothing watches your microphone.
     static func meetingDetectionEnabled() -> Bool {
         load()?["meeting_detection"] as? Bool ?? false
+    }
+
+    /// Whether quill offers to record meetings on your calendar as they come
+    /// due. Opt-in, and independent of `meeting_detection` — omit the key and
+    /// calendar access is never requested.
+    static func calendarDetectionEnabled() -> Bool {
+        load()?["calendar_detection"] as? Bool ?? false
+    }
+
+    /// How long before a meeting's start time to offer. Default one minute:
+    /// enough to be recording by the time anyone speaks, not so early that the
+    /// prompt is stale by the time you sit down. Negative values are clamped —
+    /// offering *after* the start is what the mic detector is for.
+    static func calendarLeadSeconds() -> TimeInterval {
+        guard let raw = load()?["calendar_lead_seconds"] as? NSNumber else { return 60 }
+        return max(0, raw.doubleValue)
     }
 
     /// Apple voice processing (acoustic echo cancellation) on the mic, so
