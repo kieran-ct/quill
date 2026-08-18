@@ -56,15 +56,26 @@ survive a re-run. Pass `--force` when you actually want to regenerate.
 
 ### What it costs
 
-Roughly $0.15 for an hour-long meeting on `claude-opus-5` — about 20K input
+Roughly $0.09 for an hour-long meeting on `claude-sonnet-5` — about 20K input
 tokens and a couple of thousand out. Each run logs its actual token counts and
-an estimated cost to `summarize.log` in the session directory, so the guess
-above gets replaced by your real numbers within a few meetings.
+cost to `summarize.log` in the session directory, so the guess above gets
+replaced by your real numbers within a few meetings.
 
-Two knobs at the top of the script if that's the wrong trade: `EFFORT`
-(`medium` by default — this is summarization, not reasoning, and effort drives
-thinking tokens, which bill at the output rate) and `MODEL` (`claude-sonnet-5`
-costs roughly a third as much per meeting).
+| Model | Per hour-long meeting |
+|---|---|
+| `claude-haiku-4-5` | ~$0.03 |
+| `claude-sonnet-5` (current) | ~$0.09 |
+| `claude-opus-5` | ~$0.15 |
+
+Change `MODEL` at the top of the script and add its rates to `PRICING` in the
+same edit — the logged cost is computed from that table, so a model without an
+entry logs token counts and omits the dollar figure rather than quoting a wrong
+one.
+
+The other knob is `EFFORT`, `medium` by default. This is summarization rather
+than reasoning, and effort drives thinking tokens, which bill at the output
+rate. Raise it to `high` if the notes come out shallower than you want — try
+that before rewriting the prompt.
 
 ### What it deliberately doesn't do
 

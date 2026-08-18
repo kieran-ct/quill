@@ -20,7 +20,17 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-MODEL = "claude-opus-5"
+MODEL = "claude-sonnet-5"
+
+# USD per million tokens, (input, output), keyed by model — the log reports a
+# real cost per meeting, and a hardcoded rate silently lies the moment MODEL
+# changes. Standard rates: Sonnet 5 is on introductory pricing ($2/$10) through
+# 2026-08-31, so the logged figure runs slightly high until then.
+PRICING = {
+    "claude-sonnet-5": (3.00, 15.00),
+    "claude-opus-5": (5.00, 25.00),
+    "claude-haiku-4-5": (1.00, 5.00),
+}
 
 # Thinking is on by default on this model and shares the max_tokens budget with
 # the response, so this is deliberately well above the length of any real
@@ -206,13 +216,15 @@ def main() -> int:
     )
     summary_path.write_text(header + text + "\n")
 
+    rate_in, rate_out = PRICING.get(MODEL, (0.0, 0.0))
     cost = (
-        usage.input_tokens * 5 / 1_000_000 + usage.output_tokens * 25 / 1_000_000
-    )
+        usage.input_tokens * rate_in + usage.output_tokens * rate_out
+    ) / 1_000_000
+    priced = f" · ~${cost:.3f}" if MODEL in PRICING else ""
     log(
         session,
-        f"wrote summary.md · in={usage.input_tokens} out={usage.output_tokens} "
-        f"· ~${cost:.3f}",
+        f"wrote summary.md · {MODEL} · in={usage.input_tokens} "
+        f"out={usage.output_tokens}{priced}",
     )
     notify("quill — notes ready", session.name)
     return 0
